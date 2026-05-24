@@ -26,6 +26,7 @@ var phase_start_time = 0;
 
 var debug_active = false;
 var autostart = false;
+var customize_game = false;
 
 var username = null;
 

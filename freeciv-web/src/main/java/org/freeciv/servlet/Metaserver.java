@@ -18,6 +18,7 @@
 package org.freeciv.servlet;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -27,6 +28,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import javax.naming.Context;
 import javax.naming.InitialContext;
@@ -97,31 +99,25 @@ public class Metaserver extends HttpServlet {
 			return;
 		}
 
-		String serverIsStopping = request.getParameter("bye");
-		String sHost = request.getParameter("host");
-		String sPort = request.getParameter("port");
-		String dropPlayers = request.getParameter("dropplrs");
+		Map<String, List<String>> multipartParameters = readMultipartParameters(request);
 
-		List<String> sPlUser = request.getParameterValues("plu[]") == null ? null
-				: Arrays.asList(request.getParameterValues("plu[]"));
-		List<String> sPlName = request.getParameterValues("pll[]") == null ? null
-				: Arrays.asList(request.getParameterValues("pll[]"));
-		List<String> sPlNation = request.getParameterValues("pln[]") == null ? null
-				: Arrays.asList(request.getParameterValues("pln[]"));
-		List<String> sPlFlag = request.getParameterValues("plf[]") == null ? null
-				: Arrays.asList(request.getParameterValues("plf[]"));
-		List<String> sPlType = request.getParameterValues("plt[]") == null ? null
-				: Arrays.asList(request.getParameterValues("plt[]"));
-		List<String> sPlHost = request.getParameterValues("plh[]") == null ? null
-				: Arrays.asList(request.getParameterValues("plh[]"));
-		List<String> variableNames = request.getParameterValues("vn[]") == null ? null
-				: Arrays.asList(request.getParameterValues("vn[]"));
-		List<String> variableValues = request.getParameterValues("vv[]") == null ? null
-				: Arrays.asList(request.getParameterValues("vv[]"));
+		String serverIsStopping = getParameter(request, multipartParameters, "bye");
+		String sHost = getParameter(request, multipartParameters, "host");
+		String sPort = getParameter(request, multipartParameters, "port");
+		String dropPlayers = getParameter(request, multipartParameters, "dropplrs");
+
+		List<String> sPlUser = getParameterValues(request, multipartParameters, "plu[]");
+		List<String> sPlName = getParameterValues(request, multipartParameters, "pll[]");
+		List<String> sPlNation = getParameterValues(request, multipartParameters, "pln[]");
+		List<String> sPlFlag = getParameterValues(request, multipartParameters, "plf[]");
+		List<String> sPlType = getParameterValues(request, multipartParameters, "plt[]");
+		List<String> sPlHost = getParameterValues(request, multipartParameters, "plh[]");
+		List<String> variableNames = getParameterValues(request, multipartParameters, "vn[]");
+		List<String> variableValues = getParameterValues(request, multipartParameters, "vv[]");
 
 		Map<String, String> serverVariables = new HashMap<>();
 		for (String serverParameter : SERVER_COLUMNS) {
-			String parameter = request.getParameter(serverParameter);
+			String parameter = getParameter(request, multipartParameters, serverParameter);
 			if (parameter != null) {
 				serverVariables.put(serverParameter, parameter);
 			}
@@ -130,6 +126,10 @@ public class Metaserver extends HttpServlet {
 		// Data validation
 		String query;
 		int port;
+		if (sHost == null || sHost.isEmpty()) {
+			sHost = (remoteAddr == null || remoteAddr.isEmpty()) ? "unknown" : remoteAddr;
+		}
+
 		try {
 			if (sPort == null) {
 				throw new IllegalArgumentException("Port must be supplied.");
@@ -197,28 +197,24 @@ public class Metaserver extends HttpServlet {
 					statement.executeUpdate();
 				}
 
-				if (isSettingPlayers) {
+			if (isSettingPlayers) {
 
-					query = "INSERT INTO players (hostport, user, name, nation, flag, type, host) VALUES (?, ?, ?, ?, ?, ?, ?)";
-					statement = conn.prepareStatement(query);
-					try {
-						for (int i = 0; i < sPlUser.size(); i++) {
-							statement.setString(1, hostPort);
-							statement.setString(2, sPlUser.get(i));
-							statement.setString(3, sPlName.get(i));
-							statement.setString(4, sPlNation.get(i));
-							statement.setString(5, sPlFlag.get(i));
-							statement.setString(6, sPlType.get(i));
-							statement.setString(7, sPlHost.get(i));
-							statement.executeUpdate();
-						}
-					} catch (IndexOutOfBoundsException e) {
-						response.setContentType(CONTENT_TYPE);
-						response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-						response.getOutputStream().print(BAD_REQUEST);
-						return;
-					}
+				query = "INSERT INTO players (hostport, user, name, nation, flag, type, host) VALUES (?, ?, ?, ?, ?, ?, ?)";
+				statement = conn.prepareStatement(query);
+				int playersCount = Math.min(
+						Math.min(Math.min(sPlUser.size(), sPlName.size()), Math.min(sPlNation.size(), sPlFlag.size())),
+						Math.min(sPlType.size(), sPlHost.size()));
+				for (int i = 0; i < playersCount; i++) {
+					statement.setString(1, hostPort);
+					statement.setString(2, sPlUser.get(i));
+					statement.setString(3, sPlName.get(i));
+					statement.setString(4, sPlNation.get(i));
+					statement.setString(5, sPlFlag.get(i));
+					statement.setString(6, sPlType.get(i));
+					statement.setString(7, sPlHost.get(i));
+					statement.executeUpdate();
 				}
+			}
 			}
 
 			// delete this variables that this server might have already set
@@ -226,22 +222,17 @@ public class Metaserver extends HttpServlet {
 			statement.setString(1, hostPort);
 			statement.executeUpdate();
 
-			if ((!variableNames.isEmpty()) && (!variableValues.isEmpty())) {
+			if (variableNames != null && variableValues != null
+					&& (!variableNames.isEmpty()) && (!variableValues.isEmpty())) {
 
 				query = "INSERT INTO variables (hostport, name, value) VALUES (?, ?, ?)";
 				statement = conn.prepareStatement(query);
-				try {
-					for (int i = 0; i < variableNames.size(); i++) {
-						statement.setString(1, hostPort);
-						statement.setString(2, variableNames.get(i));
-						statement.setString(3, variableValues.get(i));
-						statement.executeUpdate();
-					}
-				} catch (IndexOutOfBoundsException e) {
-					response.setContentType(CONTENT_TYPE);
-					response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-					response.getOutputStream().print(BAD_REQUEST);
-					return;
+				int variablesCount = Math.min(variableNames.size(), variableValues.size());
+				for (int i = 0; i < variablesCount; i++) {
+					statement.setString(1, hostPort);
+					statement.setString(2, variableNames.get(i));
+					statement.setString(3, variableValues.get(i));
+					statement.executeUpdate();
 				}
 
 			}
@@ -304,5 +295,83 @@ public class Metaserver extends HttpServlet {
 				}
 			}
 		}
+	}
+
+	private Map<String, List<String>> readMultipartParameters(HttpServletRequest request)
+			throws IOException, ServletException {
+		Map<String, List<String>> parameters = new HashMap<>();
+		String contentType = request.getContentType();
+		if (contentType == null || !contentType.toLowerCase().startsWith("multipart/form-data")) {
+			return parameters;
+		}
+
+		String boundary = null;
+		for (String contentTypePart : contentType.split(";")) {
+			String trimmedPart = contentTypePart.trim();
+			if (trimmedPart.startsWith("boundary=")) {
+				boundary = trimmedPart.substring("boundary=".length());
+				if (boundary.startsWith("\"") && boundary.endsWith("\"")) {
+					boundary = boundary.substring(1, boundary.length() - 1);
+				}
+				break;
+			}
+		}
+
+		if (boundary == null || boundary.isEmpty()) {
+			return parameters;
+		}
+
+		String body = new String(request.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+		String delimiter = "--" + boundary;
+		for (String part : body.split(Pattern.quote(delimiter))) {
+			int headerEnd = part.indexOf("\r\n\r\n");
+			int separatorLength = 4;
+			if (headerEnd < 0) {
+				headerEnd = part.indexOf("\n\n");
+				separatorLength = 2;
+			}
+			if (headerEnd < 0) {
+				continue;
+			}
+
+			String headers = part.substring(0, headerEnd);
+			int nameStart = headers.indexOf("name=\"");
+			if (nameStart < 0) {
+				continue;
+			}
+			nameStart += "name=\"".length();
+			int nameEnd = headers.indexOf('"', nameStart);
+			if (nameEnd < 0) {
+				continue;
+			}
+
+			String value = part.substring(headerEnd + separatorLength);
+			if (value.endsWith("\r\n")) {
+				value = value.substring(0, value.length() - 2);
+			} else if (value.endsWith("\n")) {
+				value = value.substring(0, value.length() - 1);
+			}
+			parameters.computeIfAbsent(headers.substring(nameStart, nameEnd), key -> new ArrayList<>()).add(value);
+		}
+		return parameters;
+	}
+
+	private String getParameter(HttpServletRequest request, Map<String, List<String>> multipartParameters, String name) {
+		String parameter = request.getParameter(name);
+		if (parameter != null) {
+			return parameter;
+		}
+
+		List<String> values = multipartParameters.get(name);
+		return values == null || values.isEmpty() ? null : values.get(0);
+	}
+
+	private List<String> getParameterValues(HttpServletRequest request, Map<String, List<String>> multipartParameters,
+			String name) {
+		String[] values = request.getParameterValues(name);
+		if (values != null) {
+			return Arrays.asList(values);
+		}
+		return multipartParameters.get(name);
 	}
 }

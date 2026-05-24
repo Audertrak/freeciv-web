@@ -36,7 +36,7 @@ metaport = 8080
 metapath =  "/freeciv-web/meta/metaserver"
 statuspath =  "/freeciv-web/meta/status"
 settings_file = "settings.ini"
-game_types = ["singleplayer", "multiplayer", "pbem"]
+game_types = ["singleplayer", "multiplayer"]
 
 metachecker_interval = 40
 port = 6000
@@ -135,16 +135,7 @@ class metachecker():
                 self.total += 1;
                 self.multi += 1;
 
-              while (self.pbem < self.server_capacity_pbem
-                     and self.total <= self.server_limit
-                     and not fork_bomb_preventer):
-                time.sleep(1)
-                new_server = Civlauncher(game_types[2], game_types[2], port, metahost + ":" + str(metaport) + metapath, self.savesdir)
-                self.server_list.append(new_server);
-                new_server.start();
-                port += 1;
-                self.total += 1;
-                self.pbem += 1;
+              # PBEM disabled for small private servers.
 
 
           else:

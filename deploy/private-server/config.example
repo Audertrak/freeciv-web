@@ -1,0 +1,40 @@
+# Configuration substituted in templates.
+# Copy this file to /home/ubuntu/freeciv/config/config and set local secrets.
+
+# Freeciv-web externally accessible host.
+FCW_HOST=freeciv.example.com
+
+# Freeciv-web database.
+DB_NAME=freeciv_web
+DB_USER=docker
+DB_PASSWORD=change-me
+
+# DB manager superuser password.
+DB_ROOT_PASSWORD=change-me
+
+# If sharing Tomcat with other apps, set up tomcat-manager and change this to Y.
+TOMCATMANAGER=N
+TOMCATMANAGER_USER=tomcat-user
+TOMCATMANAGER_PASSWORD=
+
+# Disable NGINX on shutdown if needed by the deployment.
+NGINX_DISABLE_ON_SHUTDOW=Y
+
+# Mail server.
+SMTP_LOGIN=
+SMTP_PASSWORD=
+SMTP_HOST=
+SMTP_PORT=
+SMTP_SENDER=
+
+# Google services.
+CAPTCHA_SECRET=
+CAPTCHA_PUBLIC=
+GOOGLE_SIGNIN=
+GADS=
+
+# TrackJs token id.
+TRACKJS=
+
+# Mapbox token for real Earth generated maps.
+MAP_TOKEN=

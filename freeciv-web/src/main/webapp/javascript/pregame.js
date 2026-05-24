@@ -1113,6 +1113,7 @@ function show_intro_dialog(title, message) {
                       BigScreen.toggle();
                     }
 					dialog_close_trigger = "button";
+					customize_game = true;
 					validate_username_callback();
 				},
 				icons : { primary: "ui-icon-gear" }

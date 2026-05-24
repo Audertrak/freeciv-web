@@ -1,0 +1,17 @@
+services:
+  freeciv-web:
+    image: freeciv/freeciv-web:latest
+    container_name: freeciv-web
+    command: ["/bin/sh", "-lc", "/docker/config/gen-from-templates.sh /docker/config/config /docker && sleep 10 && sudo cp /docker/freeciv-web/src/main/webapp/WEB-INF/config.properties /var/lib/tomcat10/webapps/freeciv-web/WEB-INF/config.properties && sudo cp /docker/freeciv-web/src/main/webapp/META-INF/context.xml /var/lib/tomcat10/webapps/freeciv-web/META-INF/context.xml && sleep infinity"]
+    user: docker
+    volumes:
+      - /home/ubuntu/freeciv/data:/var/lib/tomcat10/webapps/data
+      - /home/ubuntu/freeciv/publite2-settings.ini:/docker/publite2/settings.ini:ro
+      - /home/ubuntu/freeciv/publite2/run.sh:/docker/publite2/run.sh:ro
+      - /home/ubuntu/freeciv/config/config:/docker/config/config:ro
+    restart: unless-stopped
+
+networks:
+  default:
+    external: true
+    name: bifrost

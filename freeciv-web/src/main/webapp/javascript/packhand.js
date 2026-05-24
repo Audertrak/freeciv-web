@@ -136,6 +136,8 @@ function handle_server_join_reply(packet)
       }
     } else if (observing) {
       wait_for_text("You are logged in as", request_observe_game);
+    } else if (customize_game) {
+      wait_for_text("You are logged in as", pregame_settings);
     }
 
   } else {
