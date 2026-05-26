@@ -143,7 +143,7 @@ tileset_inc = 0;
 def config_read(file):
   print(("Parsing " + file ));
   config = configparser.ConfigParser(strict=False)
-  with open (file, "r") as myfile:
+  with open (file, "r", encoding="iso-8859-1") as myfile:
     config_text=myfile.read();
     # These changes are required so that the Python config parser can read Freeciv spec files.
     config_text = config_text.replace("*include", "#*include");

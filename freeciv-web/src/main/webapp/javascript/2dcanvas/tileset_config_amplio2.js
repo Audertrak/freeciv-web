@@ -29,7 +29,7 @@ var tileset_options = "+tilespec4+2007.Oct.26";
 var tileset_name = "amplio2";
 var priority = 20;
 
-var tileset_image_count = 3;
+var tileset_image_count = 4;
 
 var normal_tile_width  = 96;
 var normal_tile_height = 48;
